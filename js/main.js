@@ -76,8 +76,8 @@ async function boot() {
 
   // Saved settings
   const cam = { yaw: SPAWN.yaw, pitch: 0, lag: 0, back: 0, lookX: 0, lookY: 0, shake: 0, fov: 60, y: 0, ready: false }, V = () => new THREE.Vector3(), f = V(), u = V(), vel = V(), tgt = V(), pos = V(), M4 = new THREE.Matrix4();
-  const opts = { night: false, rain: false, vibration: true, sound: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, crash: true, ...store.get('knx-opts', {}) };
-  sound.on = opts.sound; WET.value = +opts.rain; damage.on = opts.crash;
+  const opts = { night: false, rain: false, vibration: true, sound: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, crash: true, flip: false, ...store.get('knx-opts', {}) };
+  sound.on = opts.sound; WET.value = +opts.rain; damage.on = opts.crash; $('hud').classList.toggle('flip', opts.flip);
   const gfx = Object.fromEntries(GRAPHICS.map(([k, , list]) => [k, PRESETS.best[1][k]])); { const old = store.get('knx-gfx', {}); for (const [k, , list] of GRAPHICS) if (list[old[k]]) gfx[k] = old[k]; gfx.auto = old.auto !== false; gfx.fps = !!old.fps; }
   const pick = k => GRAPHICS.find(g => g[0] === k)[2][gfx[k]][1];
   const setCar = () => { const g = fit(garage.car); car.setCar(garage.car, g.engine, g.tyre, g.mods); sound.setEngine(car.engine); };
@@ -195,7 +195,7 @@ async function boot() {
   $('g-rev').onclick = rev; $('g-stock').onclick = () => { strip(ENGINE); rev(); }; $('g-airstock').onclick = () => strip(AERO);
   $('g-any').oninput = e => { garage[garage.car].color = e.target.value; model.paint.color.set(e.target.value); store.set('knx-garage', garage); }; $('g-any').onchange = showGarage;
   $('togarage').onclick = () => { showGarage(); page('g-main'); setMode('garage'); }; $('g-drive').onclick = go; $('g-back').onclick = () => setMode('menu');
-  for (const k of ['night', 'rain', 'vibration', 'sound', 'shake', 'crash']) { $(k).checked = opts[k]; $(k).onchange = e => { opts[k] = e.target.checked; if (k === 'night') daylight(); sound.on = opts.sound; damage.on = opts.crash; if (!damage.on) repair(); store.set('knx-opts', opts); }; }
+  for (const k of ['night', 'rain', 'vibration', 'sound', 'shake', 'crash', 'flip']) { $(k).checked = opts[k]; $(k).onchange = e => { opts[k] = e.target.checked; if (k === 'night') daylight(); sound.on = opts.sound; damage.on = opts.crash; if (!damage.on) repair(); $('hud').classList.toggle('flip', opts.flip); store.set('knx-opts', opts); }; }
   const back = () => !$('g-mods').hidden ? $('g-done').click() : !$('g-aero').hidden ? $('g-airdone').click() : setMode('menu'); // one step out of the garage
   const menuPad = () => { // use the menu with a controller
     const items = [...$(mode).querySelectorAll('button,input')].filter(e => e.offsetParent && e.type !== 'color'), i = items.indexOf(document.activeElement), el = items[i], row = mode !== 'menu' && el?.closest('.picks'), { nav } = input, step = nav === 13 ? 1 : nav === 12 ? -1 : 0;
