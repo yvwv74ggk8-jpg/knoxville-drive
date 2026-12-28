@@ -2,15 +2,16 @@
 import { CARS } from './vehicle.js';
 
 export const KEY = 'knx-runs', GATE = 18;
-// from and to are names on the map. medals: gold, silver and bronze times in seconds. Gold is the test driver's time on empty streets (tests/runs.mjs),
-// except where default traffic costs it over 3%: there it is a typical clean drive through that traffic. Silver is 1.2x gold, bronze 1.5x
+// from and to are names on the map. medals: gold, silver and bronze times in seconds. All are 20 s under what the test driver's times give,
+// as the user asked on 2026-12-28. Before that 20 s: gold is its time on empty streets (tests/runs.mjs), or where default traffic costs it over 3%
+// a typical clean drive through that traffic, silver 1.2x that and bronze 1.5x
 export const RUNS = [
-  { id: 'gay-oldcity-1', name: 'Gay Street Sprint', from: 'Tennessee Theatre', to: 'Old City', medals: [57, 68, 86] },
-  { id: 'sun-ney-1', name: 'Sunsphere to Neyland', from: 'Sunsphere', to: 'Neyland Stadium', medals: [87, 104, 130] },
-  { id: 'river-ney-1', name: 'River Run', from: 'Calhoun\'s on the River', to: 'Neyland Stadium', medals: [121, 145, 182] },
-  { id: 'gases-sun-1', name: 'Gas Works to the Sunsphere', from: 'Holston Gases', to: 'Sunsphere', medals: [124, 148, 185] },
-  { id: 'fort-market-1', name: 'Fort Sanders Dash', from: 'Fort Sanders Regional Medical Center', to: 'Market Square', medals: [142, 170, 213] },
-  { id: 'old-arena-1', name: 'Cross-town', from: 'Old City', to: 'Thompson-Boling Arena', medals: [167, 199, 249] },
+  { id: 'gay-oldcity-1', name: 'Gay Street Sprint', from: 'Tennessee Theatre', to: 'Old City', medals: [37, 48, 66] },
+  { id: 'sun-ney-1', name: 'Sunsphere to Neyland', from: 'Sunsphere', to: 'Neyland Stadium', medals: [67, 84, 110] },
+  { id: 'river-ney-1', name: 'River Run', from: 'Calhoun\'s on the River', to: 'Neyland Stadium', medals: [101, 125, 162] },
+  { id: 'gases-sun-1', name: 'Gas Works to the Sunsphere', from: 'Holston Gases', to: 'Sunsphere', medals: [104, 128, 165] },
+  { id: 'fort-market-1', name: 'Fort Sanders Dash', from: 'Fort Sanders Regional Medical Center', to: 'Market Square', medals: [122, 150, 193] },
+  { id: 'old-arena-1', name: 'Cross-town', from: 'Old City', to: 'Thompson-Boling Arena', medals: [147, 179, 229] },
 ];
 export const medal = (run, ms) => ['Gold', 'Silver', 'Bronze'].find((_, i) => ms <= run.medals[i] * 1000) || null;
 export const clock = ms => { const c = Math.floor(ms / 10); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
