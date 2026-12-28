@@ -281,7 +281,14 @@ async function boot() {
 
   // --- main loop ---
   let last = performance.now(), acc = 0, time = 0, flip = 0, hint = 0, frames = 0; const idle = { throttle: 0, brake: 0, steer: 0, pitch: 0, handbrake: true, lookX: 0, lookY: 0 }, m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), tp = V(), tq = new THREE.Quaternion(), marksT = V();
-  const arc = $('rpm'), arcL = 251;
+  // The tachometer: 270 degrees from lower left, its face redrawn only when the engine's redline changes
+  let redline = 0; const needle = $('needle'), turn = (rpm, top) => 135 + 270 * Math.min(1, rpm / top), topOf = red => Math.ceil((red + 300) / 1000) * 1000;
+  function face(red) {
+    const top = topOf(red), at = (rpm, r) => { const a = turn(rpm, top) * Math.PI / 180; return `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; };
+    let html = `<path class="red" d="M${at(red, 96)}A96 96 0 0 1 ${at(top, 96)}"/>`;
+    for (let r = 0; r <= top; r += 200) { const big = r % 1000 === 0, cls = (big ? 'major' : '') + (r >= red ? ' hot' : ''); html += `<path class="${cls}" d="M${at(r, big ? 86 : 93)}L${at(r, 100)}"/>`; if (big) { const [x, y] = at(r, 70).split(' '); html += `<text class="${cls}" x="${x}" y="${y}">${r / 1000}</text>`; } }
+    $('ticks').innerHTML = html;
+  }
   let knock = 0; const feel = e => { knock = Math.max(knock, e.totalForceMagnitude()); damage.feel(world, car, e); life?.hit(e, DT); };
   function hits() { const big = knock; knock = 0; if (damage.apply(car, model, time) > 4) mend = time + 6; life?.traffic.dents(); if (big > 0) { const a = Math.min(1, big / 260000); if (a > .05 && time > .6 && time - (hits.t || -1) > .09) { hits.t = time; if (heard()) sound.thud(a * 1.6); cam.shake = Math.max(cam.shake, a * 2.4); if (opts.vibration) input.rumble(.3 + a, .4 + a, 90 + a * 220); } } }
   const paused = () => (mode === 'load' && !load?.live) || mode === 'menu' || mode === 'map' || mode === 'gfx' || mode === 'runs';
@@ -326,13 +333,12 @@ async function boot() {
 
     // dials
     $('mph').textContent = Math.round(Math.abs(car.speed) * 2.23694); $('gear').textContent = car.reversing ? 'R' : sp < .4 && car.throttle < .05 ? 'N' : car.gear;
-    const x = Math.min(1, car.rpm / (car.engine.red + 300)); arc.style.strokeDashoffset = arcL * (1 - x); arc.style.stroke = x > .9 ? '#ff4a26' : '';
+    const red = car.engine.red; if (red !== redline) face(redline = red); needle.setAttribute('transform', `rotate(${turn(car.rpm, topOf(red)).toFixed(1)})`);
     if (city && (frame.n = (frame.n || 0) + 1) % 12 === 0) { const n = city.road(p.x, p.z, p.y - .5); if (n && n.d < 16) $('street').textContent = n.r.name || $('street').textContent; } else if (!city) $('street').textContent = '';
     if (map && (mode === 'drive' || (load && !left)) && (frame.m = (frame.m || 0) + 1) % 3 === 0) {
       const t = map.route, name = t.goal?.label; if (mode === 'drive' && t.follow(cur.p, heading(), .05) === 'there' && !runs.active) { frame.there = time + 4; $('trip').firstChild.textContent = 'You made it'; $('trip').lastChild.textContent = name; }
       if (t.goal) { $('trip').firstChild.textContent = t.path ? miles(t.left) : 'No route'; $('trip').lastChild.textContent = name; } $('trip').hidden = !t.goal && !(frame.there > time); map.mini(corner, cur.p, heading(), sp);
     }
-    const gas = mode === 'drive' ? c.throttle : 0; $('gas').style.width = gas * 100 + '%'; $('gas').className = gas > .94 ? 'full' : gas > .56 ? 'mid' : '';
     const up = 1 - 2 * (cur.q.x ** 2 + cur.q.z ** 2); flip = up < .35 && sp < 2 ? flip + dt : 0;
     $('hint').textContent = flip > 1 ? `Press ${input.source === 'controller' ? 'Y / Triangle' : 'R'} to flip the car back` : time < mend ? `Press ${input.source === 'controller' ? 'X / Square' : 'F'} to repair` : '';
     if ((hint -= dt) < 0) { hint = .5; const t = input.pad ? 'Controller connected' : input.blocked ? 'This browser is blocking controllers here. Try Chrome.' : 'No controller yet. Plug one in and press any button.'; $('pad').textContent = t; $('pad').className = input.pad ? 'ok' : ''; }
