@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Downtown Knoxville driving game</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--sign:#00603c;--line:#f7f8f3;--ink:#f7f8f3;--panel:rgba(16,22,20,.9);--orange:#ff8a1f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#a88d74;color:var(--ink);font:400 16px/1.45 Overpass,"Segoe UI",Arial,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,p{margin:0}
+button{font:600 17px/1 Overpass,Arial,sans-serif;min-height:46px;padding:4px 20px 0;border:0;border-radius:8px;cursor:pointer;background:var(--line);color:#0d2c20}
+button:hover{background:#fff}
+button.quiet{background:rgba(255,255,255,.14);color:var(--ink)}button.quiet:hover{background:rgba(255,255,255,.24)}
+:focus-visible,.pad :focus{outline:3px solid var(--orange);outline-offset:3px}
+#start{position:fixed;inset:0;display:flex;align-items:center;padding:24px clamp(16px,5vw,72px);overflow:auto}
+.sign{background:var(--sign);border-radius:18px;padding:9px;width:min(480px,100%);margin:auto 0;box-shadow:0 18px 50px rgba(30,16,6,.35)}
+.sign>div{border:3px solid var(--line);border-radius:11px;padding:20px 22px 18px}
+h1{font-weight:800;font-size:clamp(34px,5vw,48px);line-height:1.02;letter-spacing:-.01em}
+.sign p{margin-top:8px}
+table{width:100%;border-collapse:collapse;margin:12px 0 12px;font-size:15px}
+th{text-align:left;font-weight:600;padding:0 8px 6px 0}td{padding:3px 8px 2px 0;border-top:1px solid rgba(255,255,255,.28)}
+td:first-child{font-weight:600}
+#go{width:100%;min-height:54px;font-size:20px;margin-top:14px}
+#pad{font-size:15px}#pad::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px;background:#f3c13a}#pad.ok::before{background:#8df0a8}
+#hud{position:fixed;inset:0;pointer-events:none}
+.dial{position:absolute;left:22px;bottom:22px;width:178px;height:150px;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.55)}
+.dial svg{position:absolute;inset:0;width:178px;height:150px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
+.dial path{fill:none;stroke-width:9;stroke-linecap:round}
+#rpm{stroke:var(--orange);stroke-dasharray:251 400}
+#mph{position:absolute;inset:44px 0 auto;font-weight:800;font-size:60px;line-height:1;font-variant-numeric:tabular-nums}
+.dial small{position:absolute;inset:102px 0 auto;font-size:15px}
+#gear{font-weight:800}
+.gas{position:absolute;left:36px;right:36px;bottom:0;height:9px;border-radius:5px;overflow:hidden;background:linear-gradient(90deg,transparent 55%,#fff 55% 56.5%,transparent 56.5% 93%,#fff 93% 94.5%,transparent 94.5%),rgba(10,14,12,.6)}
+.gas i{display:block;height:100%;width:0;background:#8df0a8;opacity:.9}.gas .mid{background:#ffc23d}.gas .full{background:#ff4a26}
+p.credit{font-size:12px;opacity:.75;margin-top:10px}.credit a{color:inherit}
+#pause{position:absolute;right:18px;top:18px;pointer-events:auto}
+#mini{position:absolute;right:22px;bottom:62px;width:250px;height:200px;padding:0;min-height:0;border-radius:14px;overflow:hidden;pointer-events:auto;border:3px solid rgba(16,22,20,.75);background:#e4e0d3}#mini canvas{display:block;width:100%;height:100%}#mini kbd{position:absolute;right:6px;bottom:5px;font:800 13px/1 Overpass,Arial,sans-serif;background:rgba(16,22,20,.85);color:#fff;border-radius:5px;padding:5px 7px 3px}
+#map{position:fixed;inset:0;background:#b9b39f}#map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}#map button,#map select{background:#10211a;color:#fff}#map button:hover{background:#1d3a2f}#mapbar{position:absolute;left:18px;right:18px;top:18px;display:flex;flex-wrap:wrap;gap:10px}#mapbar select{font:600 17px/1 Overpass,Arial,sans-serif;min-height:46px;max-width:100%;border:0;border-radius:8px;padding:4px 12px 0}#unmap{margin-left:auto}#mapzoom{position:absolute;right:18px;bottom:80px;display:grid;gap:8px}#mapzoom button{width:50px;min-height:50px;padding:4px 0 0;font-size:26px}#map p{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);background:rgba(16,33,26,.9);border-radius:9px;padding:9px 16px 7px;font-size:15px;text-align:center}
+#trip{position:absolute;right:22px;bottom:270px;max-width:250px;background:#1767e0;border-radius:9px;padding:7px 12px 5px;font-weight:600;font-size:15px;line-height:1.3}#trip b{display:block;font-weight:800;font-size:19px}
+#street{position:absolute;right:22px;bottom:22px;text-align:right;font-weight:800;font-size:24px;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#hint{position:absolute;inset:auto 16px 26%;text-align:center;font-weight:600;font-size:22px;text-shadow:0 1px 8px #000}
+#menu{position:fixed;inset:0;overflow:auto;padding:18px;display:flex;background:rgba(20,12,6,.28)}
+.card{margin:auto;width:min(560px,100%);background:var(--panel);border-radius:16px;padding:24px}
+.card h2{font-size:30px;font-weight:800;line-height:1.1}
+.card>p{margin:6px 0 14px;color:#ccd6d0}
+.row label{font-weight:600}.row span{font-weight:400;color:#b9c5be;font-size:14px}.row output{text-align:right;font-variant-numeric:tabular-nums}
+.checks{display:flex;flex-wrap:wrap;gap:4px 24px;padding:12px 0}
+.checks label{display:flex;gap:10px;align-items:center;min-height:36px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--orange)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+#garage,#gfx{position:fixed;inset:0;display:flex;padding:18px clamp(14px,3vw,44px);overflow:auto;pointer-events:none}#garage .card,#gfx .card{margin:auto 0;width:min(470px,100%);pointer-events:auto;padding:20px 22px}
+h3{margin:10px 0 5px;font-size:15px;font-weight:600;color:#ccd6d0}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.picks button{background:rgba(255,255,255,.12);color:var(--ink);font-size:15px;line-height:1.2;padding:7px 12px 5px;text-align:left;border:2px solid transparent}.picks button:hover{background:rgba(255,255,255,.22)}.picks small{display:block;font-weight:400;font-size:13px;color:#ccd6d0;margin-top:2px}
+.picks [aria-pressed=true]{border-color:var(--orange);background:rgba(255,138,31,.2)}
+#x-rows>div{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:center;margin-top:7px}#x-rows h3{margin:0;line-height:1.15}#gfx .picks{grid-template-columns:repeat(4,1fr);gap:6px}#gfx .picks[data-n="2"]{grid-template-columns:1fr 1fr}#gfx .picks[data-n="3"]{grid-template-columns:repeat(3,1fr)}#gfx .picks button{min-height:38px;padding:5px 6px 3px;text-align:center}#gfx .checks label{line-height:1.25}
+#fps{position:fixed;left:18px;top:18px;font-weight:600;font-size:15px;line-height:1;background:rgba(16,22,20,.8);border-radius:7px;padding:8px 11px 6px;font-variant-numeric:tabular-nums;pointer-events:none}
+#g-engine{grid-template-columns:repeat(3,1fr)}#g-engine button{padding:7px 9px 5px;font-size:14px}
+#g-color{grid-template-columns:repeat(6,1fr);flex:1}#g-color button{min-height:36px;padding:0;border:2px solid rgba(255,255,255,.35)}#g-color [aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--orange)}
+.stats{display:grid;grid-template-columns:auto 1fr auto 62px;gap:2px 12px;align-items:center;margin:8px 0 2px;font-size:15px;font-variant-numeric:tabular-nums}.stats i{height:9px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden;display:block;position:relative}.stats i b{position:absolute;inset:0 auto 0 0;background:var(--line);border-radius:5px}.stats i b+b{background:var(--orange);z-index:-1}.stats i{isolation:isolate}.stats span:nth-child(4n+3){text-align:right;font-weight:600}.stats .up{color:#8df0a8}.stats .down{color:#ffb199}
+#garage .card.wide{width:min(560px,100%)}.slot{display:grid;grid-template-columns:100px 1fr;gap:10px;align-items:center;margin-top:7px}#garage .slot h3{margin:0}#garage .wide{padding:14px 22px}.ride{font-size:15px}#g-about,#g-airabout{min-height:23px;color:#ccd6d0;font-size:15px}#garage .picks button{min-height:42px}#garage h3{margin:7px 0 4px}#g-car,#g-air,#g-throttle{grid-template-columns:repeat(3,1fr)}#g-cam,#g-exhaust{grid-template-columns:repeat(4,1fr)}.wide .picks button{padding:6px 10px 4px}.shops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.shops button{min-height:42px;padding:4px 8px 0}#g-aero .picks{grid-template-columns:repeat(3,1fr)}#g-car button{font-size:14px;padding:6px 9px 4px}
+.paint{display:flex;gap:14px;align-items:center}.paint label{font-size:13px;text-align:center;color:#ccd6d0}#g-any{display:block;width:62px;height:42px;padding:2px;margin:4px auto 0;background:none;border:2px solid rgba(255,255,255,.35);border-radius:8px;cursor:pointer}#garage .btns{margin-top:12px}#garage .card>p{margin:4px 0 0}
+@media(max-width:820px){#garage,#gfx{align-items:flex-end;padding:10px}#garage .card,#gfx .card{margin:auto auto 0;max-height:62vh;overflow:auto;padding:14px}#start{align-items:flex-end;padding:14px}.sign{margin:auto auto 0}.sign>div{padding:16px}table{margin:10px 0;font-size:14px}#mini{width:150px;height:130px}#trip{bottom:200px;max-width:170px}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","rapier":"./lib/rapier.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Driving view"></canvas>
+<div id="start"><div class="sign"><div>
+  <h1>Downtown Knoxville</h1>
+  <p>Turn with the gas light, halfway and all the way down.</p>
+  <table>
+    <tr><th></th><th>Controller</th><th>Keyboard</th></tr>
+    <tr><td>Steer</td><td>Left stick</td><td>A and D</td></tr>
+    <tr><td>Gentle gas, grips</td><td>Light trigger</td><td>W</td></tr>
+    <tr><td>Medium gas, drifts</td><td>Two-thirds trigger</td><td>Left Shift</td></tr>
+    <tr><td>Full gas, spins</td><td>Full trigger</td><td>Right Shift</td></tr>
+    <tr><td>Brake, reverse</td><td>Left trigger</td><td>S</td></tr>
+    <tr><td>Handbrake</td><td>A / Cross or RB</td><td>Space</td></tr>
+    <tr><td>Change camera</td><td>View / Share</td><td>C</td></tr>
+    <tr><td>Map, set a route</td><td>D-pad up</td><td>M</td></tr>
+    <tr><td>Day or night</td><td>D-pad right</td><td>N</td></tr>
+    <tr><td>Rain on or off</td><td>D-pad down</td><td>G</td></tr>
+    <tr><td>Back on the road</td><td>Y / Triangle</td><td>R</td></tr>
+    <tr><td>Repair the car</td><td>X / Square</td><td>F</td></tr>
+    <tr><td>Restart a timed run</td><td>D-pad left</td><td>T</td></tr>
+    <tr><td>Menu, garage</td><td>Menu / Options</td><td>Esc or P</td></tr>
+  </table>
+  <p id="pad">Looking for a controller</p>
+  <p id="loading">Loading the car…</p>
+  <button id="go" hidden>Drive</button>
+  <p class="credit">Streets and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, via Overture Maps</p>
+</div></div></div>
+<div id="hud" hidden>
+  <button id="pause" class="quiet">Menu</button>
+  <button id="mini" aria-label="Open the full map"><canvas></canvas><kbd>M</kbd></button>
+  <div id="trip" role="status" hidden><b></b><span></span></div>
+  <div id="street"></div><div id="hint" role="status"></div>
+  <div class="dial"><svg viewBox="0 0 178 150" aria-hidden="true"><path d="M32.4 132.6 A80 80 0 1 1 145.6 132.6" transform="translate(17.8 24) scale(.8)" stroke="rgba(10,14,12,.55)"/><path id="rpm" d="M32.4 132.6 A80 80 0 1 1 145.6 132.6" transform="translate(17.8 24) scale(.8)" pathLength="251" stroke-dashoffset="251"/></svg><div id="mph">0</div><small>mph &nbsp; gear <span id="gear">N</span></small><div class="gas" aria-hidden="true"><i id="gas"></i></div></div>
+</div>
+<div id="map" hidden><canvas role="img" aria-label="Map of downtown Knoxville with streets, the Tennessee River and labeled landmarks"></canvas><div id="mapbar"><select id="goto" aria-label="Get a route to a place"><option value="">Go to a place…</option></select><button id="clear" hidden>Clear route</button><button id="unmap">Close map</button></div><div id="mapzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div><p id="mapkeys"></p></div>
+<div id="menu" hidden><div class="card">
+  <h2>Paused</h2>
+  <div class="checks"><label><input type="checkbox" id="night">Night</label><label><input type="checkbox" id="rain">Rain</label><label><input type="checkbox" id="vibration">Vibration</label><label><input type="checkbox" id="sound">Sound</label><label><input type="checkbox" id="shake">Speed shake</label><label><input type="checkbox" id="crash">Crash damage</label></div>
+  <div class="btns"><button id="resume">Keep driving</button><button id="repair" class="quiet" hidden>Repair the car</button><button id="togarage" class="quiet">Garage</button><button id="togfx" class="quiet">Graphics</button><button id="tomap" class="quiet">Map</button><button id="toruns" class="quiet">Timed runs</button><button id="home" class="quiet">Back to Gay Street</button><button id="swap" class="quiet">Go to the test lot</button></div>
+</div></div>
+<div id="fps" hidden></div>
+<div id="gfx" hidden><div class="card" role="region" aria-labelledby="x-title">
+  <h2 id="x-title">Graphics</h2>
+  <p>Changes show right away. Picture sharpness, shadows and view distance make the most difference to speed.</p>
+  <div id="x-rows"></div>
+  <div class="checks"><label><input type="checkbox" id="x-auto">Lower the quality by itself when the game slows down</label><label><input type="checkbox" id="x-fps">Show frames per second</label></div>
+  <div class="btns"><button id="x-done">Done</button></div>
+</div></div>
+<div id="garage" hidden><div class="card" id="g-main" role="region" aria-labelledby="g-title">
+  <h2 id="g-title">Garage</h2>
+  <p id="g-spec" role="status"></p>
+  <h3>Car</h3><div class="picks" id="g-car"></div>
+  <h3>Color</h3><div class="paint"><div class="picks" id="g-color"></div><label>Any color <input type="color" id="g-any"></label></div>
+  <h3>Tires</h3><div class="picks" id="g-tyre"></div>
+  <h3>Engine</h3><div class="picks" id="g-engine"></div><div class="shops"><button id="g-tomods" class="quiet">Engine upgrades</button><button id="g-toaero" class="quiet">Aero upgrades</button></div>
+  <div class="btns"><button id="g-drive">Drive it</button><button id="g-back" class="quiet">Back to menu</button></div>
+</div><div class="card wide" id="g-mods" role="region" aria-labelledby="g-mtitle" hidden>
+  <h2 id="g-mtitle">Engine upgrades</h2>
+  <div class="stats" id="g-stats"></div>
+  <p class="ride" id="g-stats-ride"></p>
+  <p id="g-about" role="status"></p>
+  <h3>Aspiration</h3><div class="picks" id="g-air"></div>
+  <h3>Camshaft</h3><div class="picks" id="g-cam"></div>
+  <h3>Throttle body</h3><div class="picks" id="g-throttle"></div>
+  <h3>Exhaust</h3><div class="picks" id="g-exhaust"></div>
+  <div class="btns"><button id="g-rev">Rev it</button><button id="g-done" class="quiet">Back to garage</button><button id="g-stock" class="quiet">All stock</button></div>
+</div><div class="card wide" id="g-aero" role="region" aria-labelledby="g-atitle" hidden>
+  <h2 id="g-atitle">Aero upgrades</h2>
+  <div class="stats" id="g-airstats"></div>
+  <p class="ride" id="g-airstats-ride"></p>
+  <p id="g-airabout" role="status"></p>
+  <div class="slot"><h3>Front splitter</h3><div class="picks" id="g-splitter"></div></div>
+  <div class="slot"><h3>Canards</h3><div class="picks" id="g-canards"></div></div>
+  <div class="slot"><h3>Side skirts</h3><div class="picks" id="g-skirt"></div></div>
+  <div class="slot"><h3>Rear diffuser</h3><div class="picks" id="g-diffuser"></div></div>
+  <div class="slot"><h3>Wing</h3><div class="picks" id="g-wing"></div></div>
+  <div class="btns"><button id="g-airdone">Back to garage</button><button id="g-airstock" class="quiet">All stock</button></div>
+</div></div>
+<script>addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') document.getElementById('loading').textContent = 'The game files did not load. Check your connection and refresh.'; }, true);</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
