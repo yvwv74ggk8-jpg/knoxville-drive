@@ -50,7 +50,7 @@ export function runsUI({ scene, place, jump, go, setMode, mode, heading, garage 
   function start(r) {
     const { city, map } = place(); if (!city) return; stop(); const c = plan(city, map.route, map.marks, r); if (!c) return;
     jump(c.start); run = r; course = c; timer = new Timer(c.cps); best = loadBests()[r.id] || null; if (best) ghost = makeGhost(best);
-    $('run-gap').textContent = ''; gapFor = 0; hud.hidden = false; moveGate(); go();
+    $('run-gap').textContent = ''; gapFor = 0; hud.hidden = false; moveGate();
   }
   function finish() {
     const ms = timer.ms, fresh = saveBest(run.id, { t: ms, car: garage.car, color: garage[garage.car]?.color || CARS[garage.car].color, splits: timer.splits, g: timer.g });

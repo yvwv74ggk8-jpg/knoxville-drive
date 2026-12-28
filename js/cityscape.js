@@ -233,15 +233,15 @@ export function buildCityscape(city) {
   root.updateMatrixWorld(true); for (const q of ranged) { const b = new THREE.Box3().setFromObject(q.o); if (b.isEmpty() || b.getSize(size).x > 500 || size.z > 500) continue; const m = b.getCenter(size), k = Math.floor(m.x / CH) * 100 + Math.floor(m.z / CH); if (!blocks.has(k)) blocks.set(k, { box: new THREE.Box3(), hid: false }); q.block = blocks.get(k); q.block.box.union(b); }
   for (const b of blocks.values()) occ.add(b);
   let view = 1e9, fine = 300; const field = bakeLights(city), all = [...cells.values()], frustum = new THREE.Frustum(), away = (c, p) => Math.hypot(Math.max(0, c.box.min.x - p.x, p.x - c.box.max.x), Math.max(0, c.box.min.z - p.z, p.z - c.box.max.z)); let dark = NIGHT.value;
-  // Streaming: one square of detailed buildings is built each picture, the nearest in view first, and squares left behind are dropped
-  function stream(car, camera, many) {
+  // Streaming: detailed squares are built nearest in view first, one each picture (more for up to ms), and squares left behind are dropped
+  function stream(car, camera, ms = 0) {
     for (const c of ground) { const d = c.d = away(c, car), show = d >= 380 && !c.hid && d < view; c.skip = d > 420; if (c.skip) c.hid = false; c.m.visible = d < 380 && !c.hid; if (c.show !== show) far0.sheet.setVisibleAt(c.i, c.show = show); }
-    frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let best = null, score = 1e9;
-    for (const c of all) { const d = c.d = away(c, car); if (c.near ? d > fine * 1.3 : d < fine) { if (c.near) { drop(c); continue; } if (many && d < many) { build(c); continue; } const s = d * (frustum.intersectsBox(c.box) ? 1 : 3); if (s < score) { score = s; best = c; } } } if (best) build(best);
+    frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const end = performance.now() + ms; let best;
+    do { let score = 1e9; best = null; for (const c of all) { const d = c.d = away(c, car); if (c.near ? d > fine * 1.3 : d < fine) { if (c.near) { drop(c); continue; } const s = d * (frustum.intersectsBox(c.box) ? 1 : 3); if (s < score) { score = s; best = c; } } } if (best) build(best); } while (best && performance.now() < end);
     for (const c of all) { const close = !!c.near && c.d < fine * 1.3, show = !close && !c.hid && c.d < view; if (c.near) for (const m of c.near) m.visible = close && !c.hid && c.d < view; if (c.show !== show) far.setVisibleAt(c.i, c.show = show); }
   }
-  return { root, props, lamps, shared, signs, field, occ, walls, cells: all, warm(car, camera) { stream(car, camera, 160); }, quality(metres, detail, textures) { view = metres; fine = detail > 60 ? 300 : detail ? 200 : 110; kit.reach(detail); walls.load(1024 / textures); seen = null; }, update(car, t, camera) { // camera: where this picture is taken from
-    kit.update(car.x, car.z); walls.step(3); occ.update(camera); stream(car, camera); if (dark !== NIGHT.value || !seen) { dark = NIGHT.value; seen = null; } shared.car.value.copy(car); shared.time.value = t; hills.position.set(car.x, 0, car.z);
+  return { root, props, lamps, shared, signs, field, occ, walls, cells: all, left(p) { return walls.left + all.filter(c => !c.near && away(c, p) < fine).length; }, quality(metres, detail, textures) { view = metres; fine = detail > 60 ? 300 : detail ? 200 : 110; kit.reach(detail); walls.load(1024 / textures); seen = null; }, update(car, t, camera, ms) { // camera: where this picture is taken from. ms: time to spend building, when nobody is looking
+    kit.update(car.x, car.z); walls.step(ms || 3); occ.update(camera); stream(car, camera, ms); if (dark !== NIGHT.value || !seen) { dark = NIGHT.value; seen = null; } shared.car.value.copy(car); shared.time.value = t; hills.position.set(car.x, 0, car.z);
     if (!seen || Math.hypot(seen.x - car.x, seen.z - car.z) >= 25) { seen = { x: car.x, z: car.z }; for (const q of ranged) { const { c, from, to, dark: only, r = 0 } = q, d = Math.hypot(c.x - car.x, c.z - car.z); q.near = d >= from && d < to && d - r < view && (!only || !!dark); } }
     for (const q of ranged) q.o.visible = q.near && !q.block?.hid; } };
 }

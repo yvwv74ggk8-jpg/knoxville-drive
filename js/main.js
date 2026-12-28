@@ -21,6 +21,7 @@ import { Sound } from './audio.js';
 import { Damage } from './crash.js';
 import { runsUI } from './runsui.js';
 import { ladder, Adapt } from './adapt.js';
+import { Settle } from './settle.js';
 
 const $ = id => document.getElementById(id), DT = 1 / 240;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -83,8 +84,17 @@ async function boot() {
   const refit = () => { const g = fit(garage.car); car.fit(g.engine, g.tyre, g.mods); sound.setEngine(car.engine); };
   const put = s => { car.reset(s.x, s.y, s.z, s.yaw); life?.clear(s.x, s.z, s.yaw); snap(); snap(); cam.yaw = s.yaw; cam.ready = false; };
   const spawn = () => { runs.stop(); put(place.spawn); };
-  const warm = () => { if (!place.look) return; camera.position.copy(car.body.translation()); camera.updateMatrixWorld(); place.look.warm(camera.position, camera); };
-  const jump = s => { put(s); window.game.repair?.(); place.life?.restart?.(1933); warm(); resetProps(); }; // to the start line of a timed run
+  const arrive = (then, always) => { // puts the loading screen up if the streets round the car are not built. then() runs once it lifts
+    if (!always && !place.look?.left(car.body.translation())) return then();
+    for (let i = 0; i < 4; i++) life?.step(); // one tick, so traffic and people are there to be drawn behind the screen
+    $('bar').value = 0; $('loading').textContent = city ? 'Loading downtown Knoxville…' : 'Loading the test lot…'; setMode('load'); load = { then, turn: 8, most: 0, calm: new Settle() };
+  };
+  const settle = (ms, left) => { // once per frame behind the loading screen. turn: eighths of a turn still to draw, so no shader or picture is first met while driving
+    if (!left && load.turn && !--load.turn) { probe.reset(); post.fresh = true; }
+    const todo = left + load.turn; load.most = Math.max(load.most, todo); if (load.most) $('bar').value = Math.max($('bar').value, .95 * (1 - todo / load.most));
+    if (!load.calm.feed(ms, todo)) return; const { then } = load; load = null; if (place.look) place.look.occ.on = true; then();
+  };
+  const jump = s => { put(s); window.game.repair?.(); place.life?.restart?.(1933); resetProps(); arrive(go); }; // to the start line of a timed run
   const tint = new THREE.Color(), rain = on => { opts.rain = $('rain').checked = on; store.set('knx-opts', opts); };
   function daylight() { // sets the sun or moon, sky light, haze and every lamp for day or night, dry or wet
     const n = opts.night, w = WET.value, mix = (a, b) => a + (b - a) * w; setNight(n); $('night').checked = n; sun.color.set(n ? 0x9db8ee : 0xffd3a0); if (!n) sun.color.lerp(tint.set(0xdfe6ee), w); sun.intensity = n ? .65 : mix(3.4, .9); scene.environment = shine[+n + (w > .5 ? 2 : 0)]; scene.environmentIntensity = n ? 1.1 : mix(.62, .75); { const [c, a, b] = n ? [0x17130f, 160, 2600] : place.fog, [wc, wa, wb] = n ? [0x14161a, 70, 1300] : [0x9aa3a8, 90, 1500], far = pick('view'); const f = scene.fog; f.color.set(c).lerp(tint.set(wc), w); f.near = Math.min(mix(a, wa), far * .35); f.far = Math.min(mix(b, wb), far); }
@@ -94,9 +104,9 @@ async function boot() {
   const cur = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, old = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   function snap() { old.p.copy(cur.p); old.q.copy(cur.q); cur.p.copy(car.body.translation()); cur.q.copy(car.body.rotation()); }
   async function drive(id) { // switch to a place, building it first if needed
-    if (!places[id]) { $('loading').textContent = id === 'downtown' ? 'Building downtown Knoxville…' : 'Building the test lot…'; $('loading').hidden = false; await new Promise(r => setTimeout(r, 40)); places[id] = await build(id); $('loading').hidden = true; }
+    if (!places[id]) { $('loading').textContent = id === 'downtown' ? 'Building downtown Knoxville…' : 'Building the test lot…'; await new Promise(r => setTimeout(r, 40)); places[id] = await build(id); }
     if (place) { runs.stop(); place.root.visible = false; } place = places[id]; ({ world, events, props, car, inst, city, map, life } = { city: null, map: null, life: null, ...place }); place.root.visible = true; setCar(); FIELD.map.value = place.look?.field.map || FIELD.blank; if (city) FIELD.box.value.copy(place.look.field.box); mirror.place(city); place.look?.quality(pick('view'), pick('detail'), pick('textures')); daylight(); marks.clear(); probe.reset(); life?.amount(pick('life'));
-    spawn(); warm(); world.step(events); $('home').textContent = city ? 'Back to Gay Street' : 'Restart the lot'; $('swap').textContent = city ? 'Go to the test lot' : 'Go downtown'; store.set('knx-place', id); $('mini').hidden = $('tomap').hidden = $('toruns').hidden = !city; $('trip').hidden = true;
+    spawn(); world.step(events); $('home').textContent = city ? 'Back to Gay Street' : 'Restart the lot'; $('swap').textContent = city ? 'Go to the test lot' : 'Go downtown'; store.set('knx-place', id); $('mini').hidden = $('tomap').hidden = $('toruns').hidden = !city; $('trip').hidden = true;
   }
 
   const right = () => { // put the car back on its wheels where it is
@@ -112,10 +122,10 @@ async function boot() {
   const repair = () => { damage.repair(car, model); mend = 0; $('repair').hidden = true; };
 
   // --- screens ---
-  let mode = 'start', view = 0; // start | drive | menu | garage | gfx | map
+  let mode = 'load', load = null, view = 0; // load | start | drive | menu | garage | gfx | map | runs
   const VIEWS = [{ d: 6.1, h: 1.75 }, { d: 8.8, h: 2.7 }, { hood: true }];
-  const setMode = m => { mode = m; $('start').hidden = m !== 'start'; $('menu').hidden = m !== 'menu'; $('garage').hidden = m !== 'garage'; $('map').hidden = m !== 'map'; $('gfx').hidden = m !== 'gfx'; $('hud').hidden = m !== 'drive' && m !== 'menu'; $('runs').hidden = m !== 'runs'; $('repair').hidden = !damage.hits.length; if (m === 'garage') runs.stop(); if (m === 'menu') $('resume').focus(); else if (m === 'garage' || m === 'gfx') $(m === 'gfx' ? 'gfx' : 'g-main').querySelector('[aria-pressed=true]')?.focus(); else if (m === 'runs') runs.focus(); else document.activeElement?.blur?.(); };
-  const go = () => { sound.start(); setMode('drive'); };
+  const setMode = m => { mode = m; $('start').hidden = m !== 'start' && m !== 'load'; $('start').classList.toggle('cover', m === 'load'); $('go').hidden = m === 'load'; $('loading').hidden = $('bar').hidden = m !== 'load'; $('menu').hidden = m !== 'menu'; $('garage').hidden = m !== 'garage'; $('map').hidden = m !== 'map'; $('gfx').hidden = m !== 'gfx'; $('hud').hidden = m !== 'drive' && m !== 'menu'; $('runs').hidden = m !== 'runs'; $('repair').hidden = !damage.hits.length; if (m === 'garage') runs.stop(); if (m === 'menu') $('resume').focus(); else if (m === 'garage' || m === 'gfx') $(m === 'gfx' ? 'gfx' : 'g-main').querySelector('[aria-pressed=true]')?.focus(); else if (m === 'runs') runs.focus(); else document.activeElement?.blur?.(); };
+  const go = () => { sound.start(); frames = 0; setMode('drive'); }; // frames: automatic quality passes over the first ones
   $('go').onclick = go; $('resume').onclick = go; $('pause').onclick = () => setMode('menu');
   const sheet = $('map').querySelector('canvas'), corner = $('mini').querySelector('canvas');
   const heading = () => { const q = cur.q; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); };
@@ -139,8 +149,11 @@ async function boot() {
     const moving = performance.now() - moved < 140; if (stale || (!moving && mapKeys.was) || sheet.width !== Math.round(sheet.clientWidth * Math.min(devicePixelRatio || 1, 2))) { stale = false; mapKeys.was = moving; const hit = map.full(sheet, cur.p, heading(), { at: aim ? box().map(v => v / 2) : press?.far ? null : mouse, cross: aim, moving }); map.over = !!hit?.mark; sheet.style.cursor = press?.far ? 'grabbing' : map.over ? 'pointer' : 'crosshair'; }
   };
   $('repair').onclick = () => { repair(); $('resume').focus(); };
-  $('home').onclick = () => { spawn(); resetProps(); life?.restart(1933); go(); };
-  $('swap').onclick = async () => { $('swap').disabled = true; $('swap').textContent = 'Loading…'; await new Promise(r => setTimeout(r, 40)); try { await drive(city ? 'lot' : 'downtown'); } finally { $('swap').disabled = false; } go(); };
+  $('home').onclick = () => { spawn(); resetProps(); life?.restart(1933); arrive(go); };
+  $('swap').onclick = async () => {
+    $('bar').value = 0; $('loading').textContent = city ? 'Loading the test lot…' : 'Loading downtown Knoxville…'; setMode('load'); await new Promise(r => setTimeout(r, 40));
+    try { await drive(city ? 'lot' : 'downtown'); } catch (e) { setMode('menu'); throw e; } arrive(go, true);
+  };
   // --- garage ---
   const picks = (box, list, now, pick) => $(box).replaceChildren(...list.map(([key, name, note, color]) => { // one row of choices
     const b = document.createElement('button'); b.type = 'button'; b.dataset.key = key; b.setAttribute('aria-pressed', key === now); if (color) { b.style.background = color; b.setAttribute('aria-label', name); b.title = name; } else { b.textContent = name; if (note) { const s = document.createElement('small'); s.textContent = note; b.append(s); } }
@@ -249,6 +262,7 @@ async function boot() {
       tgt.set(p.x + Math.sin(a) * 1.8, cam.y + .72 + tall * .8, p.z + Math.cos(a) * 1.8);
     }
     pos.x += (Math.random() - .5) * sh; pos.y += (Math.random() - .5) * sh; camera.position.copy(pos); camera.lookAt(tgt);
+    if (load?.turn) camera.rotateOnWorldAxis(V().set(0, 1, 0), load.turn * Math.PI / 4); // behind the loading screen: look every way once, ending at home
     // A faint, smooth buzz that starts around 45 mph and only while the wheels are on the road
     const buzz = opts.shake && car.grounded ? Math.max(0, Math.min(1.3, (sp - 20) / 25)) : 0; cam.buzz = (cam.buzz || 0) + (buzz - (cam.buzz || 0)) * (1 - Math.exp(-dt * 5));
     if (cam.buzz > .001) { const k = cam.buzz * .0016; camera.rotateX(k * (Math.sin(t * 71) * .6 + Math.sin(t * 113 + 1) * .4)); camera.rotateY(k * .6 * Math.sin(t * 83 + 2)); camera.rotateZ(k * .8 * Math.sin(t * 59 + 4)); }
@@ -259,7 +273,7 @@ async function boot() {
   const arc = $('rpm'), arcL = 251;
   let knock = 0; const feel = e => { knock = Math.max(knock, e.totalForceMagnitude()); damage.feel(world, car, e); life?.hit(e, DT); };
   function hits() { const big = knock; knock = 0; if (damage.apply(car, model, time) > 4) mend = time + 6; life?.traffic.dents(); if (big > 0) { const a = Math.min(1, big / 260000); if (a > .05 && time > .6 && time - (hits.t || -1) > .09) { hits.t = time; sound.thud(a * 1.6); cam.shake = Math.max(cam.shake, a * 2.4); if (opts.vibration) input.rumble(.3 + a, .4 + a, 90 + a * 220); } } }
-  const paused = () => mode === 'menu' || mode === 'map' || mode === 'gfx' || mode === 'runs';
+  const paused = () => mode === 'load' || mode === 'menu' || mode === 'map' || mode === 'gfx' || mode === 'runs';
   function frame(now, forced) {
     const ms = now - last, dt = Math.min(.05, Math.max(0, ms / 1000)); last = now; time += dt; CLOCK.value = time; if (gfx.fps && (frame.k = (frame.k || 0) + 1) && now - (frame.s || 0) > 500) { $('fps').textContent = Math.round(frame.k * 1000 / (now - (frame.s || now - 500))) + ' frames per second'; frame.k = 0; frame.s = now; } if (frames++ > 30 && mode === 'drive' && !forced) adapt(ms);
     if (WET.value !== +opts.rain) { WET.value = Math.max(0, Math.min(1, WET.value + (opts.rain ? dt : -dt) / 3)); daylight(); if (WET.value === +opts.rain) probe.reset(); } // the rain comes and goes over three seconds
@@ -292,7 +306,7 @@ async function boot() {
     model.shade.visible = car.grounded > 1; if (shown.of !== props || Math.hypot(shown.x - model.root.position.x, shown.z - model.root.position.z) > 40) pickProps(model.root.position); for (const o of shown.list) { if (o.still && o.body.isSleeping()) continue; o.still = o.body.isSleeping(); inst[o.kind].setMatrixAt(o.slot, m4.compose(tp.copy(o.body.translation()), tq.copy(o.body.rotation()), one)); inst[o.kind].instanceMatrix.needsUpdate = true; }
 
     moveCamera(dt, c, time);
-    const p = model.root.position, sx = Math.round(p.x * 8) / 8, sz = Math.round(p.z * 8) / 8; sun.target.position.set(sx, p.y, sz); sun.position.set(sx, p.y, sz).addScaledVector(SUN, 300); place.look?.update(p, time, camera); life?.draw(a, camera, opts.crash !== false);
+    const p = model.root.position, sx = Math.round(p.x * 8) / 8, sz = Math.round(p.z * 8) / 8; sun.target.position.set(sx, p.y, sz); sun.position.set(sx, p.y, sz).addScaledVector(SUN, 300); if (place.look) place.look.occ.on = !load?.turn; place.look?.update(p, time, camera, load ? 30 : 0); const left = load && place.look ? place.look.left(p) : 0; life?.draw(a, camera, opts.crash !== false);
     { const S = car.spec, y = S.belt - S.com - .18; rig.position.copy(p); rig.quaternion.copy(model.root.quaternion); head.position.set(0, y + .1, S.nose + .15); head.target.position.set(0, y - 2.6, S.nose + 22); let lit = 0; for (const b of beams) { const ok = !model.lights.some(l => l.kind === 'head' && l.side === b.userData.s && l.broken); b.position.set(b.userData.s * S.half * .68, y, S.nose + .02); b.visible = opts.night && ok; lit += ok; } head.intensity = opts.night ? 170 * lit : 0; } // a broken side gives no light
     if (mode === 'garage') { // up, hold, and let go
       const e = car.engine, b = blip; b.t += dt; b.gas = b.t < .9 || (b.t > 1.7 && b.t < 2.1) ? 1 : 0; b.rpm = b.gas ? Math.min(e.red - 100, b.rpm + dt * e.red * 1.25) : Math.max(e.idle, b.rpm - (b.rpm - e.idle * .6) * dt * 2.2); b.boost += ((e.air.gain ? e.boostAt(b.rpm) * b.gas : 0) - b.boost) * (1 - Math.exp(-dt / (e.air.lag * .5 || .1)));
@@ -312,7 +326,8 @@ async function boot() {
     $('hint').textContent = flip > 1 ? `Press ${input.source === 'controller' ? 'Y / Triangle' : 'R'} to flip the car back` : time < mend ? `Press ${input.source === 'controller' ? 'X / Square' : 'F'} to repair` : '';
     if ((hint -= dt) < 0) { hint = .5; const t = input.pad ? 'Controller connected' : input.blocked ? 'This browser is blocking controllers here. Try Chrome.' : 'No controller yet. Plug one in and press any button.'; $('pad').textContent = t; $('pad').className = input.pad ? 'ok' : ''; }
     if (WET.value) rainfx.update(dt, camera, vv, world, RAPIER, head.getWorldPosition(tp), marksT.set(0, -.1, 1).applyQuaternion(model.root.quaternion), city ? -1e4 : 0);
-    runs.frame(cur.p); draw.dt = dt; if (mode !== 'map') draw();
+    runs.frame(cur.p); draw.dt = dt; if (mode !== 'map' && !left) draw(); // no picture while still building: it cannot be seen
+    if (load) settle(ms, left);
   }
   const clear = (a, b) => { const dx = b.x - a.x, dy = b.y + .3 - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); return !world.castRay(new RAPIER.Ray(a, { x: dx / l, y: dy / l, z: dz / l }), l - 6, true, undefined, GROUP.cameraRay, undefined, car.body); };
   const draw = () => {
@@ -324,10 +339,8 @@ async function boot() {
   const runs = runsUI({ scene, place: () => ({ city, map }), jump, go, setMode, mode: () => mode, heading, garage });
   buildModel(); await drive(store.get('knx-place', 'downtown') === 'lot' ? 'lot' : 'downtown');
   window.game = { runs, get mode() { return mode; }, get model() { return model; }, get life() { return life; }, garage, get car() { return car; }, get city() { return city; }, get map() { return map; }, showMap, get props() { return props; }, repair, damage, drive, scene, camera, frame, draw, mirror, probe, post, sun, get look() { return place.look; }, night(on) { opts.night = on; daylight(); }, rain, rainfx, setMode, spawn, input, renderer, hold: false, setView: v => { view = v; cam.ready = false; }, get scale() { return scale; } };
-  $('loading').hidden = true; $('go').hidden = false; $('go').focus({ preventScroll: true });
+  for (const id of Object.keys(CARS)) if (id !== garage.car) { scrap(buildCar(id).root); await new Promise(r => setTimeout(r)); } // work out the other cars' bodies now, so picking one later does not stall
   requestAnimationFrame(t => { last = t; loop(t); });
-  // Work out the other cars' bodies while the start screen is up, so their first pick does not stall; once driving starts they wait until picked
-  const warmCars = ([id, ...rest]) => id && setTimeout(() => { if (mode !== 'start') return; scrap(buildCar(id).root); warmCars(rest); }, 100);
-  warmCars(Object.keys(CARS).filter(id => id !== garage.car));
+  arrive(() => { setMode('start'); $('go').focus({ preventScroll: true }); }, true);
 }
-boot().catch(e => { console.error(e); $('loading').textContent = 'The game could not start: ' + (e?.message || e) + '. Try the latest Chrome or Edge with hardware acceleration on.'; });
+boot().catch(e => { console.error(e); $('bar').hidden = true; $('loading').textContent = 'The game could not start: ' + (e?.message || e) + '. Try the latest Chrome or Edge with hardware acceleration on.'; });

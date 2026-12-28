@@ -26,6 +26,8 @@ h1{font-weight:800;font-size:clamp(34px,5vw,48px);line-height:1.02;letter-spacin
 table{width:100%;border-collapse:collapse;margin:12px 0 12px;font-size:15px}
 th{text-align:left;font-weight:600;padding:0 8px 6px 0}td{padding:3px 8px 2px 0;border-top:1px solid rgba(255,255,255,.28)}
 td:first-child{font-weight:600}
+#start.cover{background:#10211a}#start.cover .sign{margin:auto}#start.cover .sign>div{display:flex;flex-direction:column}#start.cover h1{order:-2}#start.cover #loading,#start.cover #bar{order:-1}
+#bar{display:block;width:100%;height:14px;margin-top:10px;accent-color:var(--orange)}
 #go{width:100%;min-height:54px;font-size:20px;margin-top:14px}
 #pad{font-size:15px}#pad::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px;background:#f3c13a}#pad.ok::before{background:#8df0a8}
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -70,7 +72,7 @@ h3{margin:10px 0 5px;font-size:15px;font-weight:600;color:#ccd6d0}
 </head>
 <body>
 <canvas id="view" aria-label="Driving view"></canvas>
-<div id="start"><div class="sign"><div>
+<div id="start" class="cover"><div class="sign"><div>
   <h1>Downtown Knoxville</h1>
   <p>Turn with the gas light, halfway and all the way down.</p>
   <table>
@@ -91,7 +93,8 @@ h3{margin:10px 0 5px;font-size:15px;font-weight:600;color:#ccd6d0}
     <tr><td>Menu, garage</td><td>Menu / Options</td><td>Esc or P</td></tr>
   </table>
   <p id="pad">Looking for a controller</p>
-  <p id="loading">Loading the car…</p>
+  <p id="loading" role="status">Loading the car…</p>
+  <progress id="bar" max="1" value="0" aria-label="Loading"></progress>
   <button id="go" hidden>Drive</button>
   <p class="credit">Streets and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, via Overture Maps</p>
 </div></div></div>
@@ -146,7 +149,7 @@ h3{margin:10px 0 5px;font-size:15px;font-weight:600;color:#ccd6d0}
   <div class="slot"><h3>Wing</h3><div class="picks" id="g-wing"></div></div>
   <div class="btns"><button id="g-airdone">Back to garage</button><button id="g-airstock" class="quiet">All stock</button></div>
 </div></div>
-<script>addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') document.getElementById('loading').textContent = 'The game files did not load. Check your connection and refresh.'; }, true);</script>
+<script>addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; document.getElementById('bar').hidden = true; document.getElementById('loading').textContent = 'The game files did not load. Check your connection and refresh.'; }, true);</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

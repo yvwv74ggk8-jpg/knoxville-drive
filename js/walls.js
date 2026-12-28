@@ -1,5 +1,5 @@
 // One material for every wall in the city. The nine looks sit in one stack of pictures, so any mix of buildings can be drawn
-// together. Windows and brick have real depth (parallax). Pictures start small and the sharp ones stream in while you play.
+// together. Windows and brick have real depth (parallax). Pictures start small and the sharp ones follow a little at a time.
 import * as THREE from 'three';
 import { NAMES, sheet } from './facades.js';
 import { NIGHT, lit, patch } from './night.js';
@@ -23,7 +23,7 @@ export const parallax = (mat, deep, steps = 10) => patch(mat, 'deep' + deep, s =
 export class Walls {
   constructor() {
     const stack = srgb => { const t = new THREE.DataArrayTexture(new Uint8Array(4 * N), 1, 1, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    this.maps = [stack(true), stack(false), stack(false), stack(true)]; this.size = 0; this.job = null; for (const t of this.maps) t.onUpdate = () => { t.sent = t.version; }; this.sheets = []; const U = this.U = { tFc: { value: this.maps[0] }, tFn: { value: this.maps[1] }, tFo: { value: this.maps[2] }, tFe: { value: this.maps[3] }, uDeep: DEPTH, uDusk: NIGHT };
+    this.maps = [stack(true), stack(false), stack(false), stack(true)]; this.size = 0; this.left = 0; this.job = null; for (const t of this.maps) t.onUpdate = () => { t.sent = t.version; }; this.sheets = []; const U = this.U = { tFc: { value: this.maps[0] }, tFn: { value: this.maps[1] }, tFo: { value: this.maps[2] }, tFe: { value: this.maps[3] }, uDeep: DEPTH, uDusk: NIGHT };
     this.mat = lit(patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.2 }), 'walls', s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float look; varying vec2 vWu; varying float vLook;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWu=uv; vLook=look;');
@@ -46,10 +46,11 @@ export class Walls {
     for (const size of [first, n]) for (let i = 0; i < N; i++) {
       const s = this.sheets[i] ||= sheet(NAMES[i]); yield; const got = yield* s.layers(NAMES[i] === 'garage' ? 5 : 3.2, size);
       got.forEach((px, k) => { const S = sizes[k], m = Math.sqrt(px.length / 4), to = data[k]; const src = new Uint32Array(px.buffer, px.byteOffset, m * m), dst = new Uint32Array(to.buffer, i * S * S * 4, S * S), f = S / m; for (let y = 0; y < S; y++) { const Y = m - 1 - (y / f | 0), row = y * S; if (f === 1) dst.set(src.subarray(Y * m, Y * m + m), row); else for (let x = 0; x < S; x++) dst[row + x] = src[Y * m + (x / f | 0)]; } // the bottom row comes first
-        if (size === n) { this.maps[k].addLayerUpdate(i); this.maps[k].needsUpdate = true; } }); yield;
-      if (size === first && i === N - 1) { this.maps.forEach((t, k) => { t.dispose(); t.clearLayerUpdates(); t.image = { data: data[k], width: sizes[k], height: sizes[k], depth: N }; t.needsUpdate = true; }); yield 'small'; }
+        if (size === n) { const t = this.maps[k]; if (t.sent) t.addLayerUpdate(i); t.needsUpdate = true; } }); // a stack not yet sent goes whole, or only these layers would arrive
+      if (size === n) this.left--; yield;
+      if (size === first && i === N - 1) { this.maps.forEach((t, k) => { t.dispose(); t.clearLayerUpdates(); t.sent = 0; t.image = { data: data[k], width: sizes[k], height: sizes[k], depth: N }; t.needsUpdate = true; }); yield 'small'; }
     }
   }
-  load(n) { if (n === this.size) return; this.size = n; this.done = false; this.job = this.paint(n); if (!this.ready) { while (this.job.next().value !== 'small'); this.ready = true; } } // the small set is needed before the first picture
+  load(n) { if (n === this.size) return; this.size = n; this.left = N; this.done = false; this.job = this.paint(n); if (!this.ready) { while (this.job.next().value !== 'small'); this.ready = true; } } // the small set is needed before the first picture
   step(ms) { if (!this.job) { if (this.done && this.sheets.length && this.maps.every(t => t.sent === t.version)) { this.sheets = []; for (const t of this.maps) t.image.data = null; } return; } const t = performance.now(); do if (this.job.next().done) { this.job = null; this.done = true; return; } while (performance.now() - t < ms); }
 }
