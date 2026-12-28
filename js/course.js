@@ -61,7 +61,7 @@ export function layout() {
   return { trees, cones, crates, poles, walls };
 }
 
-export const GROUP = { ground: 0x0001ffff, prop: 0x0002ffff, wall: 0x0004ffff, wheelRay: 0xffff0001, cameraRay: 0xffff0005 };
+export const GROUP = { ground: 0x0001ffff, prop: 0x0002ffff, wall: 0x0004ffff, wheelRay: 0xffff0001, cameraRay: 0xffff0005, car: 0x0010ffff, doll: 0x0008fff7 }; // dolls skip each other, and wheels and the camera skip dolls
 
 export function buildPhysics(R, world) {
   const L = layout(), C = R.ColliderDesc, fixed = d => world.createCollider(d);

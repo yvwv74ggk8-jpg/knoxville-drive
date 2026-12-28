@@ -62,7 +62,7 @@ async function boot() {
     const w = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), root = new THREE.Group(), P = { id, world: w, events: new RAPIER.EventQueue(true), root }; w.timestep = DT;
     if (id === 'downtown') {
       const c = P.city = await loadCity(); P.props = c.buildPhysics(RAPIER, w).props; P.map = new CityMap(c); for (const m of [...P.map.marks].sort((a, b) => a.label.localeCompare(b.label))) $('goto').append(new Option(m.label)); const look = P.look = buildCityscape(c); P.inst = look.props; root.add(look.root);
-      P.car = new Vehicle(RAPIER, w, wetGrip(c.at), GROUP.wheelRay, c.bump); P.spawn = c.spawn(); P.life = new Life(c, look, P.car, RAPIER, w); root.add(P.life.root); P.life.onHorn = a => sound.honk(a); P.fog = [0xcfc0b0, 320, 3300]; P.sky = new THREE.HemisphereLight(0xccd8e8, 0x9a8a74, 1.15); P.sky.layers.enable(1); root.add(P.sky); // light bouncing between buildings
+      P.car = new Vehicle(RAPIER, w, wetGrip(c.at), GROUP.wheelRay, c.bump); P.spawn = c.spawn(); P.life = new Life(c, look, P.car, RAPIER, w); root.add(P.life.root); P.life.onHorn = a => sound.honk(a); P.life.onHit = a => sound.whee(a); P.fog = [0xcfc0b0, 320, 3300]; P.sky = new THREE.HemisphereLight(0xccd8e8, 0x9a8a74, 1.15); P.sky.layers.enable(1); root.add(P.sky); // light bouncing between buildings
     } else { const { layout, props } = buildPhysics(RAPIER, w); P.props = props; P.inst = buildScenery(root, layout); P.car = new Vehicle(RAPIER, w, wetGrip(surfaceAt), GROUP.wheelRay); P.spawn = { ...SPAWN, y: 0 }; P.fog = [0xd9bfa6, 260, 2600]; }
     scene.add(root); return P;
   }
@@ -273,7 +273,7 @@ async function boot() {
     else if (mode === 'drive') { if (input.hit('KeyM', 'pad12')) showMap(); if (input.hit('KeyN', 'pad15')) flip24(); if (input.hit('KeyG', 'pad13')) rain(!opts.rain); if (input.hit('pad9', 'Escape', 'KeyP')) setMode('menu'); if (input.hit('pad8', 'KeyC')) { view = (view + 1) % VIEWS.length; cam.ready = false; } if (input.hit('pad3', 'KeyR')) right(); if (input.hit('pad14', 'KeyT')) runs.again(); if (input.hit('pad2', 'KeyF')) repair(); }
     if (!sound.ctx && mode === 'drive' && input.hits.size && navigator.userActivation?.isActive) sound.start();
     const c = mode === 'drive' && !runs.held ? (frame.bot || input.read(dt)) : idle;
-    if (!paused()) { acc += dt; let n = 0; while (acc >= DT && n++ < 14) { car.step(DT, c); world.step(events); events.drainContactForceEvents(feel); life?.step(); snap(); if (mode === 'drive') runs.step(DT, cur); acc -= DT; } if (acc > DT) acc = 0; hits();
+    if (!paused()) { acc += dt; let n = 0; while (acc >= DT && n++ < 14) { car.step(DT, c); world.step(events); events.drainContactForceEvents(feel); life?.step(c.horn); snap(); if (mode === 'drive') runs.step(DT, cur); acc -= DT; } if (acc > DT) acc = 0; hits();
       const j = car.jolt; car.jolt = 0; if (j > .55 && mode === 'drive' && time - (frame.j || 0) > .07) { frame.j = time; const a = Math.min(1, (j - .4) / 2.2); sound.bump(a); if (opts.vibration && input.source === 'controller') input.rumble(a * .75, a * .5, 50 + a * 70); if (opts.shake) cam.shake = Math.max(cam.shake, a * .28); } // potholes and cracks
       if (city && cur.p.y < -1.2) { sound.thud(1); right(); } }
     const a = acc / DT; model.root.position.lerpVectors(old.p, cur.p, a); model.root.quaternion.slerpQuaternions(old.q, cur.q, a);

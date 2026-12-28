@@ -129,7 +129,7 @@ export function buildRoads(city) {
     const L = cum[cum.length - 1], end = n => { const c = cross(n, r); return c ? c + 1.5 : 0; }, a = end(nodes.get(key(P[0]))), b = L - end(nodes.get(key(P[P.length - 1])));
     for (const side of [1, -1]) {
       let run = []; const cut = () => { if (run.length > 1) walks.push({ pts: run, rank: r.rank, half: r.half }); run = []; };
-      for (let d = a, g = 0; d <= b; d += 4) { while (g < P.length - 2 && cum[g + 1] < d) g++; const p = P[g], q = P[g + 1], [dx, dz] = unit(q.x - p.x, q.z - p.z), t = (d - cum[g]) / (cum[g + 1] - cum[g] || 1), x = p.x + (q.x - p.x) * t - dz * side * (r.half + 1.5), z = p.z + (q.z - p.z) * t + dx * side * (r.half + 1.5); if (p.b || q.b || city.edge(x, z) <= .3 || inside(x, z)) cut(); else run.push({ x, y: city.ground(x, z), z }); }
+      for (let n = Math.ceil((b - a) / 4), i = 0, g = 0; n > 0 && i <= n; i++) { const d = a + (b - a) * i / n; while (g < P.length - 2 && cum[g + 1] < d) g++; const p = P[g], q = P[g + 1], [dx, dz] = unit(q.x - p.x, q.z - p.z), t = (d - cum[g]) / (cum[g + 1] - cum[g] || 1), x = p.x + (q.x - p.x) * t - dz * side * (r.half + 1.5), z = p.z + (q.z - p.z) * t + dx * side * (r.half + 1.5); if (p.b || q.b || city.edge(x, z) <= .3 || inside(x, z)) cut(); else run.push({ x, y: city.ground(x, z), z }); }
       cut();
     }
   }

@@ -70,6 +70,10 @@ export class Sound {
     if (!this.on) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + secs);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(a, t + Math.min(.012, secs * .1)); g.gain.exponentialRampToValueAtTime(.0005, t + secs); s.connect(f); f.connect(g); g.connect(this.motor); s.start(t, Math.random()); s.stop(t + secs + .02);
   }
+  whee(a) { // someone sent flying: a slide whistle going up, and a soft bonk
+    if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime;
+    for (const [type, from, to, secs, loud] of [['sine', 500, 1900, .7, .10], ['triangle', 320, 90, .16, .3]]) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + secs); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(loud * (.4 + .6 * a), t + .02); g.gain.exponentialRampToValueAtTime(.0005, t + secs); o.connect(g); g.connect(this.comp); o.start(t); o.stop(t + secs + .02); }
+  }
   pop(a) { this.burst(a, 'bandpass', 900 + Math.random() * 500, 160, .8, .07); }
   dump(a, big) { this.burst(a * .28, 'bandpass', 4200, big ? 900 : 1500, 1.4, big ? .55 : .32); this.load = 0; this.hot = 0; }
   bump(a) { // a wheel dropping into a hole: a low knock with a little rattle

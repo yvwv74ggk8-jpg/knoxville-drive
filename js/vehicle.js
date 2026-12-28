@@ -1,5 +1,6 @@
 // Car physics. Runs with Rapier only (no graphics), so it can be tested outside the browser.
 // Local axes: +Z forward, +X left, +Y up. The rigid body's origin is the centre of mass.
+import { GROUP } from './course.js';
 import { tune, aero, weigh, springRate } from './parts.js';
 // Each car's real size, weight, gearing and engines, in metres, kg, Nm and hp. front, rear, nose and tail are measured
 // from the centre of mass. The springs are matched to the car's own weight, so a load makes it sit lower, float more and
@@ -83,7 +84,7 @@ export class Vehicle {
     this.attachY = -(S.com - S.radius) + (S.rest - S.sink);
     for (const c of this.colliders) this.world.removeCollider(c, false);
     const R = this.R, col = (hx, y0, y1, z0, z1) => this.world.createCollider(
-      R.ColliderDesc.roundCuboid(hx - .08, (y1 - y0) / 2 - .08, (z1 - z0) / 2 - .08, .08).setTranslation(0, (y0 + y1) / 2 - S.com, (z0 + z1) / 2)
+      R.ColliderDesc.roundCuboid(hx - .08, (y1 - y0) / 2 - .08, (z1 - z0) / 2 - .08, .08).setTranslation(0, (y0 + y1) / 2 - S.com, (z0 + z1) / 2).setCollisionGroups(GROUP.car)
         .setDensity(0).setFriction(0.35).setRestitution(0.12)
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(9000), this.body);
     this.colliders = [col(S.half - .065, S.low, S.belt, S.tail + .04, S.nose - .02), col(S.cabin[2], S.belt - .03, S.top - .15, S.cabin[0], S.cabin[1])];

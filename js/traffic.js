@@ -7,6 +7,7 @@ import { light, sample } from './roads.js';
 
 export const MAX = 48;
 const BODIES = 12;
+export const AWAY = { x: 0, y: -500, z: 0 }; // switched-off bodies wait here, because in Rapier they still collide where they were left
 // What a car is doing: on its rails, about to be hit, knocked loose, left as a wreck, or easing back into its lane
 export const RAILS = 0, PRIMED = 1, LOOSE = 2, WRECK = 3, EASING = 4;
 const SPEED = [4, 6, 8, 9, 11, 13, 15, 18, 22]; // m/s by street rank, as route.js has it
@@ -48,7 +49,7 @@ export class Traffic {
   // Bodies for the cars near the driver: they follow their car until it is hit
   physics(R, world) {
     this.R = R; this.world = world;
-    for (let i = 0; i < BODIES; i++) { const body = world.createRigidBody(R.RigidBodyDesc.kinematicVelocityBased().setEnabled(false).setLinearDamping(.05).setAngularDamping(.6));
+    for (let i = 0; i < BODIES; i++) { const body = world.createRigidBody(R.RigidBodyDesc.kinematicVelocityBased().setTranslation(0, AWAY.y, 0).setEnabled(false).setLinearDamping(.05).setAngularDamping(.6));
       const col = world.createCollider(R.ColliderDesc.roundCuboid(.8, .5, 2, .1).setFriction(.25).setFrictionCombineRule(R.CoefficientCombineRule.Min).setCollisionGroups(GROUP.prop).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(1e9), body); this.pool.push({ body, col, car: null }); }
   }
   take(c, slot) { // give this car a body, where it is now
@@ -56,7 +57,7 @@ export class Traffic {
     col.setHalfExtents({ x: S.w / 2 - .1, y: c.ride - .1, z: S.l / 2 - .1 }); col.setMass(S.mass);
     body.setBodyType(this.R.RigidBodyType.KinematicVelocityBased, true); body.setTranslation(c, true); body.setRotation(this.turned(c.yaw, c.pitch, c.q), true); body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); body.setEnabled(true);
   }
-  drop(c) { const b = c.body; if (!b) return; b.body.setEnabled(false); b.car = null; c.body = null; }
+  drop(c) { const b = c.body; if (!b) return; b.body.setTranslation(AWAY, false); b.body.setEnabled(false); b.car = null; c.body = null; }
   turned(yaw, pitch, q) { const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2); q.x = cy * sp; q.y = sy * cp; q.z = -sy * sp; q.w = cy * cp; return q; }
   share(player) { // hand the bodies to the nearest cars within 45 m; loose ones keep theirs
     for (const c of this.cars) {
